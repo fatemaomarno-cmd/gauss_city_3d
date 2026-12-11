@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Gauss City 3D — Rings of Algebraic Integers</title>
+    <meta
+      name="description"
+      content="Gauss City 3D by Fatema Al Nofouri: interactive 3D neon visualization of Gaussian integers Z[i], Eisenstein integers Z[ω], Z[√-5], quotient rings, zero-divisor graphs, Gaussian moats, and the Euclidean algorithm."
+    />
+    <meta property="og:title" content="Gauss City 3D" />
+    <meta
+      property="og:description"
+      content="Interactive 3D neon cyberpunk visualization of rings of algebraic integers, prime splitting, quotient rings, Gaussian moats, and Euclidean GCD."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- 3D City Canvas Container -->
+    <div id="scene-container"></div>
+
+    <!-- Phase 4: Gaussian Moat 2D Explorer Overlay -->
+    <div id="moat-overlay" class="moat-overlay hidden">
+      <canvas id="moat-canvas"></canvas>
+    </div>
+
+    <!-- Corner Brand Title -->
+    <header class="brand-corner">
+      <h1 class="brand-title" data-i18n="title">Gauss City</h1>
+      <p class="brand-author" data-i18n="author">by Fatema Al Nofouri</p>
+    </header>
+
+    <!-- Top Mode Navigation Bar -->
+    <nav class="top-bar" aria-label="View Modes">
+      <div class="mode-pills">
+        <button id="btn-mode-city" class="pill active" data-i18n="mode_city">3D City</button>
+        <button id="btn-mode-quotient" class="pill" data-i18n="mode_quotient">Quotient by (z)</button>
+        <button id="btn-mode-moat" class="pill" data-i18n="mode_moat">Gaussian Moat</button>
+        <button id="btn-mode-gcd" class="pill" data-i18n="mode_gcd">GCD Mode</button>
+      </div>
+      <div class="top-actions">
+        <button id="btn-toggle-panel" class="icon-pill mobile-only" data-i18n="controls_title">Controls</button>
+        <button id="btn-lang" class="icon-pill" data-i18n="lang_toggle">العربية</button>
+      </div>
+    </nav>
+
+    <!-- Left Control Panel -->
+    <aside id="control-panel" class="hud-panel panel-start">
+      <!-- City Controls Section -->
+      <div id="city-controls">
+        <div class="section">
+          <label class="field-label" for="ring-select" data-i18n="ring_label">Algebraic Ring</label>
+          <select id="ring-select" class="neon-select">
+            <option value="gaussian" data-i18n="ring_gaussian">ℤ[i] — Gaussian Integers</option>
+            <option value="eisenstein" data-i18n="ring_eisenstein">ℤ[ω] — Eisenstein Integers</option>
+            <option value="sqrt5" data-i18n="ring_sqrt5">ℤ[√-5] — Non-UFD Ring</option>
+          </select>
+        </div>
+
+        <div class="section">
+          <div class="slider-row">
+            <label for="slider-n" data-i18n="grid_radius">Grid Radius N</label>
+            <span id="val-n" class="mono-badge">15</span>
+          </div>
+          <input id="slider-n" type="range" min="5" max="40" step="1" value="15" />
+
+          <div class="slider-row">
+            <label for="slider-s" data-i18n="zeta_exponent">Zeta Exponent s</label>
+            <span id="val-s" class="mono-badge">1.50</span>
+          </div>
+          <input id="slider-s" type="range" min="1.01" max="4.0" step="0.01" value="1.5" />
+        </div>
+
+        <div class="section">
+          <h2 class="section-heading" data-i18n="layers_title">Visual Layers</h2>
+          <label class="toggle-row">
+            <input id="chk-primes-glow" type="checkbox" checked />
+            <span data-i18n="layer_primes">Prime Glow</span>
+          </label>
+          <label class="toggle-row">
+            <input id="chk-prime-types" type="checkbox" checked />
+            <span data-i18n="layer_prime_types">Prime Type Colors</span>
+          </label>
+          <label class="toggle-row">
+            <input id="chk-heatmap" type="checkbox" checked />
+            <span data-i18n="layer_heatmap">Norm Heatmap</span>
+          </label>
+          <label class="toggle-row">
+            <input id="chk-ideal" type="checkbox" />
+            <span data-i18n="layer_ideal">Ideal Sublattice (z)</span>
+          </label>
+          <label class="toggle-row">
+            <input id="chk-associates" type="checkbox" checked />
+            <span data-i18n="layer_associates">Highlight Associates</span>
+          </label>
+          <label id="row-non-ufd" class="toggle-row hidden">
+            <input id="chk-non-ufd" type="checkbox" checked />
+            <span data-i18n="layer_non_ufd">Non-Unique Factorizations</span>
+          </label>
+        </div>
+
+        <!-- Legend -->
+        <div class="section legend-grid">
+          <span class="legend-item"><i class="dot dot-gold"></i><span data-i18n="legend_ramified">Ramified</span></span>
+          <span class="legend-item"><i class="dot dot-cyan"></i><span data-i18n="legend_split">Split</span></span>
+          <span class="legend-item"><i class="dot dot-magenta"></i><span data-i18n="legend_inert">Inert</span></span>
+          <span class="legend-item"><i class="dot dot-unit"></i><span data-i18n="legend_unit">Unit (Ω=0)</span></span>
+          <span id="legend-non-ufd-item" class="legend-item hidden">
+            <i class="dot dot-red"></i><span data-i18n="legend_non_ufd">Non-Unique</span>
+          </span>
+        </div>
+
+        <!-- Dedekind Zeta Panel -->
+        <div class="section zeta-card">
+          <div class="zeta-header">
+            <span class="zeta-title" data-i18n="zeta_title">Dedekind Zeta ζ(s)</span>
+            <span id="zeta-principal-badge" class="warn-pill hidden" data-i18n="zeta_principal_only">principal ideals only</span>
+          </div>
+          <div id="zeta-value" class="zeta-number">0.000000</div>
+          <div class="zeta-sub">
+            <span id="zeta-count" class="mono">0</span>
+            <span data-i18n="zeta_ideals_counted">ideals summed</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase 4: Moat Controls (shown only in Moat mode) -->
+      <div id="moat-controls" class="hidden">
+        <div class="section">
+          <h2 class="section-heading" data-i18n="moat_title">Gaussian Moat Explorer</h2>
+          <div class="slider-row">
+            <label for="slider-moat-r" data-i18n="moat_radius">Search Radius R</label>
+            <span id="val-moat-r" class="mono-badge">250</span>
+          </div>
+          <input id="slider-moat-r" type="range" min="30" max="1000" step="10" value="250" />
+
+          <label class="field-label" style="margin-top: 10px" data-i18n="moat_step">Step Size k</label>
+          <div id="moat-step-buttons" class="step-grid"></div>
+        </div>
+
+        <div id="moat-status" class="status-banner hidden" data-i18n="moat_computing">
+          Computing BFS in Web Worker...
+        </div>
+
+        <div class="section stats-list">
+          <div class="stat-row">
+            <span data-i18n="moat_total_primes">Primes in Quadrant</span>
+            <strong id="moat-stat-total" class="mono">—</strong>
+          </div>
+          <div class="stat-row">
+            <span data-i18n="moat_reachable">Reachable from 1+i</span>
+            <strong id="moat-stat-reach" class="mono cyan-text">—</strong>
+          </div>
+          <div class="stat-row">
+            <span data-i18n="moat_farthest">Farthest Prime</span>
+            <strong id="moat-stat-far" class="mono gold-text">—</strong>
+          </div>
+          <div class="stat-row">
+            <span data-i18n="moat_distance">Max Distance</span>
+            <strong id="moat-stat-dist" class="mono magenta-text">—</strong>
+          </div>
+        </div>
+
+        <p class="info-note" data-i18n="moat_open_problem">
+          The Gaussian Moat Problem asks whether one can walk to infinity stepping only on Gaussian primes with bounded step size k. It remains a famous open problem in number theory.
+        </p>
+
+        <button id="btn-moat-back" class="action-btn secondary" data-i18n="back_to_city">Return to City</button>
+      </div>
+    </aside>
+
+    <!-- Right Inspector / Quotient / GCD Panel -->
+    <aside id="inspector-panel" class="hud-panel panel-end">
+      <!-- Element Inspector (City Mode) -->
+      <div id="inspector-city">
+        <div id="inspector-empty" class="empty-hint" data-i18n="info_empty">
+          Click or tap any building to inspect its algebraic properties.
+        </div>
+
+        <div id="inspector-details" class="hidden">
+          <div class="elem-hero">
+            <div id="info-elem" class="elem-value mono">2 + i</div>
+            <div id="info-type-badge" class="type-badge">Split Prime</div>
+          </div>
+
+          <div class="stats-list">
+            <div class="stat-row">
+              <span data-i18n="info_norm">Norm N(z)</span>
+              <strong id="info-norm" class="mono">5</strong>
+            </div>
+            <div class="stat-row">
+              <span data-i18n="info_omega">Height Ω(z)</span>
+              <strong id="info-omega" class="mono">1</strong>
+            </div>
+          </div>
+
+          <div id="info-irred-warning" class="alert-box warn hidden">
+            <strong data-i18n="info_irred_not_prime">Irreducible, NOT prime</strong>
+            <p data-i18n="info_irred_not_prime_example">
+              e.g. 2 | (1+√-5)(1-√-5) = 6, yet 2 divides neither factor.
+            </p>
+          </div>
+
+          <div class="section">
+            <h3 id="info-fac-label" class="section-heading" data-i18n="info_factorization">Prime Factorization</h3>
+            <div id="info-factorizations" class="fac-list"></div>
+          </div>
+
+          <div id="info-class-note" class="info-note hidden" data-i18n="info_class_number_note">
+            Class number h = 2: all factorizations into irreducibles have the same length (half-factorial domain).
+          </div>
+
+          <div class="section">
+            <h3 class="section-heading" data-i18n="info_associates">Associates</h3>
+            <div id="info-associates" class="assoc-chips"></div>
+          </div>
+
+          <button id="btn-inspect-quotient" class="action-btn primary hidden" data-i18n="mode_quotient">
+            Quotient by (z)
+          </button>
+        </div>
+      </div>
+
+      <!-- Phase 3: Quotient Ring Info -->
+      <div id="inspector-quotient" class="hidden">
+        <div class="elem-hero">
+          <div id="q-title" class="elem-value mono">ℤ[i]/(5)</div>
+          <div id="q-field-badge" class="type-badge">Not a Field</div>
+        </div>
+        <div class="stats-list">
+          <div class="stat-row">
+            <span data-i18n="quotient_elements">Elements |ℤ[i]/(z)|</span>
+            <strong id="q-stat-elems" class="mono">25</strong>
+          </div>
+          <div class="stat-row">
+            <span data-i18n="quotient_units">Units</span>
+            <strong id="q-stat-units" class="mono cyan-text">16</strong>
+          </div>
+          <div class="stat-row">
+            <span data-i18n="quotient_zero_divisors">Zero-Divisors</span>
+            <strong id="q-stat-zd" class="mono magenta-text">8</strong>
+          </div>
+          <div class="stat-row">
+            <span data-i18n="quotient_edges">Graph Edges</span>
+            <strong id="q-stat-edges" class="mono gold-text">16</strong>
+          </div>
+        </div>
+        <div id="q-field-desc" class="info-note"></div>
+        <p class="info-note" data-i18n="quotient_graph_note">
+          Glowing 3D graph above: Zero-divisor graph Γ(ℤ[i]/(z)). Vertices are nonzero zero-divisors; edges connect w, v with w·v ≡ 0.
+        </p>
+        <button id="btn-quotient-back" class="action-btn secondary" data-i18n="back_to_city">Return to City</button>
+      </div>
+
+      <!-- Phase 5: Euclidean GCD Info -->
+      <div id="inspector-gcd" class="hidden">
+        <h2 class="section-heading" data-i18n="gcd_title">Euclidean Algorithm (GCD)</h2>
+
+        <div id="gcd-not-euclidean" class="alert-box warn hidden" data-i18n="gcd_not_euclidean">
+          ℤ[√-5] is NOT a Euclidean domain (not even a PID), so the Euclidean algorithm does not exist in this ring.
+        </div>
+
+        <div id="gcd-active-area">
+          <div id="gcd-prompt" class="status-banner" data-i18n="gcd_pick_alpha">
+            Click a building to pick α
+          </div>
+
+          <div class="stats-list">
+            <div class="stat-row">
+              <span data-i18n="gcd_alpha">α</span>
+              <strong id="gcd-val-alpha" class="mono cyan-text">—</strong>
+            </div>
+            <div class="stat-row">
+              <span data-i18n="gcd_beta">β</span>
+              <strong id="gcd-val-beta" class="mono magenta-text">—</strong>
+            </div>
+            <div class="stat-row">
+              <span data-i18n="gcd_result">gcd(α, β)</span>
+              <strong id="gcd-val-res" class="mono green-text">—</strong>
+            </div>
+          </div>
+
+          <div id="gcd-bezout-box" class="bezout-card hidden">
+            <div class="section-heading" data-i18n="gcd_bezout">Bézout Identity</div>
+            <div id="gcd-bezout-eq" class="mono"></div>
+          </div>
+
+          <div id="gcd-steps-wrap" class="section hidden">
+            <h3 class="section-heading" data-i18n="gcd_steps">Division Steps</h3>
+            <ol id="gcd-steps-list" class="gcd-steps"></ol>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-gcd-replay" class="action-btn primary hidden" data-i18n="gcd_replay">Replay Animation</button>
+            <button id="btn-gcd-reset" class="action-btn secondary" data-i18n="gcd_reset">Pick New Pair</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
