@@ -6,12 +6,12 @@
     <title>Gauss City 3D — Rings of Algebraic Integers</title>
     <meta
       name="description"
-      content="Gauss City 3D by Fatema Al Nofouri: interactive 3D neon visualization of Gaussian integers Z[i], Eisenstein integers Z[ω], Z[√-5], quotient rings, zero-divisor graphs, Gaussian moats, and the Euclidean algorithm."
+      content="Gauss City 3D by Fatema Al Nofouri: photorealistic 3D architectural night-skyline visualization of Gaussian integers Z[i], Eisenstein integers Z[ω], Z[√-5], quotient rings, zero-divisor graphs, Gaussian moats, Euclidean GCD, and the Dedekind zeta Critical Strip."
     />
     <meta property="og:title" content="Gauss City 3D" />
     <meta
       property="og:description"
-      content="Interactive 3D neon cyberpunk visualization of rings of algebraic integers, prime splitting, quotient rings, Gaussian moats, and Euclidean GCD."
+      content="Interactive 3D architectural visualization of algebraic number rings, prime splitting, quotient rings, Gaussian moats, Euclidean GCD, and Dedekind zeta zeros."
     />
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -27,9 +27,128 @@
     <!-- 3D City Canvas Container -->
     <div id="scene-container"></div>
 
+    <!-- Hover Floating Label -->
+    <div id="hover-label" class="hover-label hidden"></div>
+
     <!-- Phase 4: Gaussian Moat 2D Explorer Overlay -->
     <div id="moat-overlay" class="moat-overlay hidden">
       <canvas id="moat-canvas"></canvas>
+    </div>
+
+    <!-- Phase 6: Critical Strip & Riemann Hypothesis Overlay -->
+    <div id="critical-strip-overlay" class="cs-overlay hidden">
+      <div class="cs-shell">
+        <div class="cs-header">
+          <div>
+            <h2 class="cs-title" data-i18n="cs_title">Critical Strip — ζ_K(s) = ζ(s)·β(s)</h2>
+            <p class="cs-subtitle">ζ_K(s) = ζ(s) · L(s, χ₄), &nbsp; 0 &lt; Re(s) &lt; 1</p>
+          </div>
+          <div class="cs-header-controls">
+            <div class="cs-t-control">
+              <label for="slider-cs-t" data-i18n="cs_t_range">Height T (0 &lt; Im(s) ≤ T)</label>
+              <span id="val-cs-t" class="mono-badge">35</span>
+              <input id="slider-cs-t" type="range" min="15" max="60" step="5" value="35" />
+            </div>
+            <button id="btn-cs-back" class="action-btn secondary cs-back-btn" data-i18n="back_to_city">Return to City</button>
+          </div>
+        </div>
+
+        <div id="cs-status" class="status-banner hidden" data-i18n="cs_computing">
+          Evaluating ζ(s) &amp; β(s) in Web Worker...
+        </div>
+
+        <!-- Status Note (EN + AR) -->
+        <div class="cs-status-note" data-i18n="rh_status_note">
+          On 20 November 2026 Levent Alpöge announced a proof of the Riemann Hypothesis and the Generalized Riemann Hypothesis, made with Claude and formalized in Lean. The proof is still under independent review. Results labeled 'under GRH' in this app become unconditional if the proof is confirmed.
+        </div>
+
+        <!-- Row 1: 3D Landscape + 2D Critical Line & Zeros -->
+        <div class="cs-grid-2">
+          <div class="cs-card">
+            <div class="cs-card-head">
+              <h3 data-i18n="cs_landscape_title">3D Landscape: log |ζ_K(σ + it)| on 0 &lt; σ &lt; 1</h3>
+              <div class="cs-legend-inline">
+                <span><i class="dot dot-cyan"></i><span data-i18n="cs_zeros_zeta">Zeros of ζ(s)</span></span>
+                <span><i class="dot dot-gold"></i><span data-i18n="cs_zeros_beta">Zeros of β(s)</span></span>
+              </div>
+            </div>
+            <div id="cs-landscape" class="cs-landscape-box"></div>
+          </div>
+
+          <div class="cs-card">
+            <div class="cs-card-head">
+              <h3 data-i18n="cs_line_title">Critical Line |ζ_K(1/2 + it)| &amp; Zeros</h3>
+            </div>
+            <div class="cs-chart-box">
+              <canvas id="cs-line-canvas"></canvas>
+            </div>
+            <div class="cs-zeros-columns">
+              <div>
+                <h4 class="cyan-text" data-i18n="cs_zeros_zeta">Zeros of ζ(s)</h4>
+                <div id="cs-zeta-zeros-list" class="zeros-chips"></div>
+              </div>
+              <div>
+                <h4 class="gold-text" data-i18n="cs_zeros_beta">Zeros of β(s)</h4>
+                <div id="cs-beta-zeros-list" class="zeros-chips"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Prime Ideal Race + Chebyshev's Bias -->
+        <div class="cs-grid-2">
+          <div class="cs-card">
+            <div class="cs-card-head">
+              <h3 data-i18n="cs_race_title">Prime Ideal Race: π_K(x) − Li(x) up to 10⁶</h3>
+              <span class="grh-pill" data-i18n="cs_race_label">Under GRH the error is O(√x log x)</span>
+            </div>
+            <div class="cs-chart-box">
+              <canvas id="cs-race-canvas"></canvas>
+            </div>
+            <div class="slider-row" style="margin-top: 8px">
+              <label for="slider-cs-c" data-i18n="cs_band_c">GRH Band Constant c</label>
+              <span id="val-cs-c" class="mono-badge">0.50</span>
+            </div>
+            <input id="slider-cs-c" type="range" min="0.1" max="2.0" step="0.05" value="0.5" />
+          </div>
+
+          <div class="cs-card">
+            <div class="cs-card-head">
+              <h3 data-i18n="cs_bias_title">Chebyshev's Bias: Inert (p ≡ 3 mod 4) vs Split (p ≡ 1 mod 4)</h3>
+            </div>
+            <div class="cs-chart-box">
+              <canvas id="cs-bias-canvas"></canvas>
+            </div>
+            <p class="info-note" style="margin-top: 8px; margin-bottom: 0" data-i18n="cs_bias_note">
+              Controlled by the zeros of β(s) = L(s, χ₄) on the critical line.
+            </p>
+          </div>
+        </div>
+
+        <!-- Row 3: Miller Primality Test (Under GRH) -->
+        <div class="cs-card">
+          <div class="cs-card-head">
+            <h3 data-i18n="miller_title">Miller Primality Test (Under GRH)</h3>
+            <div class="miller-presets">
+              <button class="chip-btn" data-miller-preset="561">561</button>
+              <button class="chip-btn" data-miller-preset="1000003">1,000,003</button>
+              <button class="chip-btn" data-miller-preset="2305843009213693951">2⁶¹ − 1</button>
+              <button id="btn-miller-norm" class="chip-btn accent" data-i18n="miller_use_norm">Test Selected Norm N(z)</button>
+            </div>
+          </div>
+          <div class="miller-row">
+            <input
+              id="miller-input"
+              type="text"
+              class="miller-input mono"
+              value="2305843009213693951"
+              placeholder="Enter integer n (up to 40 digits)"
+            />
+            <button id="btn-miller-run" class="action-btn primary miller-run-btn" data-i18n="miller_run">Test Primality</button>
+          </div>
+          <div id="miller-output" class="miller-output hidden"></div>
+        </div>
+      </div>
     </div>
 
     <!-- Corner Brand Title -->
@@ -45,8 +164,10 @@
         <button id="btn-mode-quotient" class="pill" data-i18n="mode_quotient">Quotient by (z)</button>
         <button id="btn-mode-moat" class="pill" data-i18n="mode_moat">Gaussian Moat</button>
         <button id="btn-mode-gcd" class="pill" data-i18n="mode_gcd">GCD Mode</button>
+        <button id="btn-mode-critical" class="pill" data-i18n="mode_critical">Critical Strip</button>
       </div>
       <div class="top-actions">
+        <button id="btn-day-night" class="icon-pill" data-i18n="day_mode">Day</button>
         <button id="btn-toggle-panel" class="icon-pill mobile-only" data-i18n="controls_title">Controls</button>
         <button id="btn-lang" class="icon-pill" data-i18n="lang_toggle">العربية</button>
       </div>
@@ -77,6 +198,13 @@
             <span id="val-s" class="mono-badge">1.50</span>
           </div>
           <input id="slider-s" type="range" min="1.01" max="4.0" step="0.01" value="1.5" />
+
+          <label class="field-label" for="quality-select" style="margin-top: 10px" data-i18n="quality_label">Graphics Quality</label>
+          <select id="quality-select" class="neon-select compact">
+            <option value="low" data-i18n="quality_low">Low (Mobile)</option>
+            <option value="medium" selected data-i18n="quality_medium">Medium</option>
+            <option value="high" data-i18n="quality_high">High</option>
+          </select>
         </div>
 
         <div class="section">
@@ -90,7 +218,7 @@
             <span data-i18n="layer_prime_types">Prime Type Colors</span>
           </label>
           <label class="toggle-row">
-            <input id="chk-heatmap" type="checkbox" checked />
+            <input id="chk-heatmap" type="checkbox" />
             <span data-i18n="layer_heatmap">Norm Heatmap</span>
           </label>
           <label class="toggle-row">
@@ -132,7 +260,7 @@
         </div>
       </div>
 
-      <!-- Phase 4: Moat Controls (shown only in Moat mode) -->
+      <!-- Phase 4: Moat Controls -->
       <div id="moat-controls" class="hidden">
         <div class="section">
           <h2 class="section-heading" data-i18n="moat_title">Gaussian Moat Explorer</h2>

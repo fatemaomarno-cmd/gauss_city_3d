@@ -13,6 +13,8 @@ A static, browser-only 3D neon cyberpunk visualization of rings of algebraic int
 3. **Quotient Ring Mode ($\mathbb{Z}[i]/(z)$)**: Animates folding the infinite city into the $N(z)$ canonical classes computed via Hermite Normal Form, and floats the glowing 3D force-directed **zero-divisor graph $\Gamma(\mathbb{Z}[i]/(z))$** overhead.
 4. **Gaussian Moat Explorer**: Dedicated 2D first-quadrant prime map up to radius $R = 1000$ with selectable step size $k \in \{\sqrt{2}, 2, \sqrt{8}, \sqrt{10}, \sqrt{18}, \sqrt{20}, \sqrt{26}\}$, powered by a **Web Worker** BFS from $1+i$.
 5. **Animated Euclidean Algorithm (GCD)**: Pick any two buildings $\alpha, \beta$ in $\mathbb{Z}[i]$ or $\mathbb{Z}[\omega]$ to watch glowing light beams trace every division step $r_{k-1} = q_k r_k + r_{k+1}$ down to $\gcd(\alpha, \beta)$, alongside the exact Bézout identity $x\alpha + y\beta = \gcd(\alpha, \beta)$.
+6. **Photorealistic Architectural Night Skyline (Phase 5.5)**: Procedural beveled skyscrapers, mid-rise setback towers, slender prime glass spires with beacons, and unit civic plazas — all built with merged geometries and `InstancedMesh` per style, procedural lit-window curtain walls (encoding prime type through light, not paint), wet reflective streets, street lamps, `PMREMGenerator + RoomEnvironment` IBL, soft moonlight shadows, Day/Night `Sky` shader toggle, `OutlinePass` selection + smooth camera fly-to, hover tooltips, and Low/Medium/High quality presets.
+7. **Critical Strip & Riemann Hypothesis Explorer (Phase 6)**: Interactive 3D glowing terrain of $\log|\zeta_K(\sigma + it)|$ for $\mathbb{Q}(i)$, 2D critical line plot with refined zeros of $\zeta(s)$ and $\beta(s)$, Prime Ideal Race $\pi_K(x)$ vs $\operatorname{Li}(x)$ up to $10^6$, Chebyshev's Bias chart, and a BigInt deterministic **Miller Primality Test** under GRH (Bach's bound).
 
 ---
 
@@ -105,6 +107,36 @@ Iterating until $r = 0$ produces $\gcd(\alpha, \beta)$ (unique up to units), and
 $$x\alpha + y\beta = \gcd(\alpha, \beta).$$
 
 In $\mathbb{Z}[\sqrt{-5}]$, GCD mode is disabled because the ring is not Euclidean (nor even a Principal Ideal Domain).
+
+---
+
+### 8. Photorealistic Architectural City Design
+
+Every building in Gauss City is generated procedurally in Three.js with zero external 3D model files:
+
+- **Style by $\Omega(z)$**:
+  - $\Omega = 0$ (units): glowing ground-level civic plazas and fountains.
+  - $\Omega = 1$ (primes / irreducibles): slender beveled glass spires topped with an antenna and glowing rooftop beacon.
+  - $\Omega = 2\text{--}3$: mid-rise towers with stepped setbacks, ledges, and vertical architectural fins.
+  - $\Omega \ge 4$: multi-tier skyscrapers with 3 narrowing setbacks, rooftop mechanical penthouses, and helipad rings.
+- **Light, Not Paint**: Building facades use reflective dark glass curtain-wall materials lit by `RoomEnvironment` IBL; prime types are encoded purely through window light and rooftop beacons (gold for ramified, cyan for split, magenta for inert, warm-white interior office light with a thin accent strip for composites, pulsing crimson for non-unique factorizations in $\mathbb{Z}[\sqrt{-5}]$).
+- **Environment & Performance**: Wet reflective asphalt streets with lane markings, sidewalks, and emissive street-lamp sprites; gradient night sky with stars and optional Day mode using Three.js `Sky`; `OutlinePass` highlight, tuned `UnrealBloomPass`, subtle vignette, FXAA, and Low / Medium / High quality presets.
+
+---
+
+### 9. Dedekind Zeta Zeros, the Critical Strip, Prime Ideal Race, Chebyshev's Bias & Miller's Test
+
+For the Gaussian field $K = \mathbb{Q}(i)$, the Dedekind zeta function factors as:
+
+$$\zeta_K(s) = \zeta(s) \cdot \beta(s), \qquad \beta(s) = L(s, \chi_4) = \sum_{k=0}^{\infty} \frac{(-1)^k}{(2k+1)^s}.$$
+
+- **Borwein Acceleration**: Both the Dirichlet eta series $\eta(s) = (1 - 2^{1-s})\zeta(s)$ and the alternating beta series $\beta(s)$ are evaluated in a Web Worker using Borwein's convergence acceleration with an adaptive term count chosen from $|\operatorname{Im}(s)|$, achieving $< 10^{-9}$ accuracy across the critical strip $0 < \operatorname{Re}(s) < 1$, $0 < \operatorname{Im}(s) \le 60$.
+- **Critical Line Zeros**: Non-trivial zeros of $\zeta_K(s)$ are the union of zeros of $\zeta(s)$ (first three at $t \approx 14.134725, 21.022040, 25.010858$) and zeros of $\beta(s)$ (first three at $t \approx 6.020949, 10.243770, 12.988098$). Each is refined by golden-section search and marked by a glowing pillar along the critical line $\sigma = \tfrac{1}{2}$.
+- **Prime Ideal Theorem & Error Band**: $\pi_K(x)$ counts prime ideals of $\mathbb{Z}[i]$ with norm $\le x$ — counting $(1+i)$ once at norm $2$, two ideals of norm $p$ for each split prime $p \equiv 1 \pmod 4$, and one ideal of norm $p^2$ for each inert prime $p \equiv 3 \pmod 4$. Under the Generalized Riemann Hypothesis (GRH), $|\pi_K(x) - \operatorname{Li}(x)| = O(\sqrt{x}\log x)$.
+- **Chebyshev's Bias**: Comparing rational primes $p \equiv 3 \pmod 4$ (inert in $\mathbb{Z}[i]$) against $p \equiv 1 \pmod 4$ (split in $\mathbb{Z}[i]$) reveals that $p \equiv 3 \pmod 4$ persistently leads. This bias is governed by the imaginary parts of the zeros of $\beta(s) = L(s, \chi_4)$ (and the fact that $\beta(\tfrac{1}{2}) \neq 0$).
+- **Miller Primality Test under GRH**: Using Bach's bound $B = \min(n - 1, \lfloor 2(\ln n)^2 \rfloor)$, testing every base $2 \le a \le B$ in the strong probable-prime test becomes a **deterministic** primality test assuming GRH (implemented with arbitrary-precision `BigInt` up to ~40 digits).
+
+> **Status Note**: On 20 November 2026 Levent Alpöge announced a proof of the Riemann Hypothesis and the Generalized Riemann Hypothesis, made with Claude and formalized in Lean. The proof is still under independent review. Results labeled "under GRH" in this app become unconditional if the proof is confirmed.
 
 ---
 

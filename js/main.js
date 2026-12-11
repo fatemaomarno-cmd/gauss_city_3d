@@ -1,6 +1,7 @@
 /**
  * Gauss City 3D — Main Application Controller
- * Integrates all 5 Phases cleanly.
+ * Integrates Phases 1–6 (Core City, Ring Switcher, Quotient Ring, Gaussian Moat,
+ * Animated Euclidean GCD, Photorealistic City Controls, and Critical Strip / RH).
  */
 
 import { getRing } from './rings/index.js';
@@ -9,6 +10,8 @@ import { GaussCityScene } from './scene.js';
 import { buildQuotientRing, MAX_QUOTIENT_NORM } from './quotient.js';
 import { GaussianMoatView, MOAT_STEP_OPTIONS } from './moat-view.js';
 import { runExtendedEuclidean } from './euclidean.js';
+import { CriticalStripView } from './critical-strip.js';
+import { runMillerTest } from './miller.js';
 
 const i18n = new I18n('en');
 
@@ -16,11 +19,13 @@ const state = {
   ring: getRing('gaussian'),
   N: 15,
   s: 1.5,
-  mode: 'city', // 'city' | 'quotient' | 'moat' | 'gcd'
+  quality: 'medium',
+  isDay: false,
+  mode: 'city', // 'city' | 'quotient' | 'moat' | 'gcd' | 'critical'
   layers: {
     primesGlow: true,
     primeTypes: true,
-    heatmap: true,
+    heatmap: false,
     idealMode: false,
     associates: true,
     nonUfd: true,
@@ -33,13 +38,14 @@ const state = {
   gcdStepIndex: 0,
 };
 
-// DOM References
 const $ = (id) => document.getElementById(id);
 
 const els = {
   sceneContainer: $('scene-container'),
+  hoverLabel: $('hover-label'),
   moatOverlay: $('moat-overlay'),
   moatCanvas: $('moat-canvas'),
+  csOverlay: $('critical-strip-overlay'),
   controlPanel: $('control-panel'),
   inspectorPanel: $('inspector-panel'),
   cityControls: $('city-controls'),
@@ -52,10 +58,13 @@ const els = {
   btnModeQuotient: $('btn-mode-quotient'),
   btnModeMoat: $('btn-mode-moat'),
   btnModeGcd: $('btn-mode-gcd'),
+  btnModeCritical: $('btn-mode-critical'),
+  btnDayNight: $('btn-day-night'),
   btnLang: $('btn-lang'),
   btnTogglePanel: $('btn-toggle-panel'),
 
   ringSelect: $('ring-select'),
+  qualitySelect: $('quality-select'),
   sliderN: $('slider-n'),
   valN: $('val-n'),
   sliderS: $('slider-s'),
@@ -119,6 +128,25 @@ const els = {
   btnGcdReplay: $('btn-gcd-replay'),
   btnGcdReset: $('btn-gcd-reset'),
 
+  // Phase 6 Critical Strip elements
+  csLandscape: $('cs-landscape'),
+  csLineCanvas: $('cs-line-canvas'),
+  csRaceCanvas: $('cs-race-canvas'),
+  csBiasCanvas: $('cs-bias-canvas'),
+  csStatus: $('cs-status'),
+  sliderCsT: $('slider-cs-t'),
+  valCsT: $('val-cs-t'),
+  sliderCsC: $('slider-cs-c'),
+  valCsC: $('val-cs-c'),
+  csZetaZerosList: $('cs-zeta-zeros-list'),
+  csBetaZerosList: $('cs-beta-zeros-list'),
+  btnCsBack: $('btn-cs-back'),
+
+  millerInput: $('miller-input'),
+  btnMillerRun: $('btn-miller-run'),
+  btnMillerNorm: $('btn-miller-norm'),
+  millerOutput: $('miller-output'),
+
   toast: $('toast'),
 };
 
@@ -130,14 +158,25 @@ function showToast(msg) {
   toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 3200);
 }
 
-// Initialize 3D Scene
+// Initialize Photorealistic 3D City Scene
 const cityScene = new GaussCityScene(els.sceneContainer, {
   onSelectElement(elem) {
     handleElementClick(elem);
   },
+  onHoverElement(elem, cx, cy) {
+    if (!elem || state.mode === 'quotient' || state.mode === 'moat' || state.mode === 'critical') {
+      els.hoverLabel.classList.add('hidden');
+      return;
+    }
+    const r = state.ring;
+    els.hoverLabel.textContent = `${r.format(elem)}  ·  N=${r.norm(elem)}  ·  Ω=${r.omega(elem)}`;
+    els.hoverLabel.style.left = `${cx}px`;
+    els.hoverLabel.style.top = `${cy}px`;
+    els.hoverLabel.classList.remove('hidden');
+  },
 });
 
-// Initialize Phase 4 Moat View (lazy compute on first open)
+// Phase 4: Moat View
 let moatInitialized = false;
 const moatView = new GaussianMoatView(
   els.moatCanvas,
@@ -154,7 +193,38 @@ const moatView = new GaussianMoatView(
   }
 );
 
-// Build Moat Step Size Buttons
+// Phase 6: Critical Strip View (lazy computed on first open)
+let csInitialized = false;
+const csView = new CriticalStripView(
+  {
+    landscapeContainer: els.csLandscape,
+    lineCanvas: els.csLineCanvas,
+    raceCanvas: els.csRaceCanvas,
+    biasCanvas: els.csBiasCanvas,
+  },
+  {
+    onStatus(computing) {
+      els.csStatus.classList.toggle('hidden', !computing);
+    },
+    onZerosUpdated(data) {
+      els.csZetaZerosList.innerHTML = '';
+      for (const z of data.zetaZeros) {
+        const s = document.createElement('span');
+        s.className = 'zero-chip zeta';
+        s.textContent = z.t.toFixed(6);
+        els.csZetaZerosList.appendChild(s);
+      }
+      els.csBetaZerosList.innerHTML = '';
+      for (const b of data.betaZeros) {
+        const s = document.createElement('span');
+        s.className = 'zero-chip beta';
+        s.textContent = b.t.toFixed(6);
+        els.csBetaZerosList.appendChild(s);
+      }
+    },
+  }
+);
+
 function renderMoatStepButtons() {
   els.moatStepButtons.innerHTML = '';
   for (const opt of MOAT_STEP_OPTIONS) {
@@ -178,7 +248,8 @@ function applyTranslations() {
     const key = el.getAttribute('data-i18n');
     el.textContent = i18n.t(key);
   });
-  // Refresh dynamic panels
+  els.btnDayNight.textContent = i18n.t(state.isDay ? 'night_mode' : 'day_mode');
+  els.millerInput.placeholder = i18n.t('miller_placeholder');
   if (state.selectedElement) renderElementInspector(state.selectedElement);
   if (state.quotientData) renderQuotientInspector(state.quotientData);
   renderGcdPanel();
@@ -235,7 +306,6 @@ function renderElementInspector(elem) {
   els.infoNorm.textContent = norm.toLocaleString();
   els.infoOmega.textContent = String(omega);
 
-  // Badge styling & label
   const badgeMap = {
     unit: { key: 'type_unit', cls: 'unit' },
     ramified: { key: 'type_ramified', cls: 'ramified' },
@@ -248,10 +318,8 @@ function renderElementInspector(elem) {
   els.infoTypeBadge.textContent = i18n.t(bInfo.key);
   els.infoTypeBadge.className = `type-badge ${bInfo.cls}`;
 
-  // Irreducible-but-not-prime warning in Z[√-5]
   els.infoIrredWarning.classList.toggle('hidden', pType !== 'irreducible_not_prime');
 
-  // Factorizations
   const fac = ring.factorize(elem);
   els.infoFacLabel.textContent =
     !ring.isUFD && fac.allFactorizations.length > 1
@@ -274,10 +342,8 @@ function renderElementInspector(elem) {
     }
   }
 
-  // Class number h = 2 note in Z[√-5]
   els.infoClassNote.classList.toggle('hidden', ring.isUFD);
 
-  // Associates
   els.infoAssociates.innerHTML = '';
   for (const a of ring.associates(elem)) {
     const chip = document.createElement('span');
@@ -286,7 +352,6 @@ function renderElementInspector(elem) {
     els.infoAssociates.appendChild(chip);
   }
 
-  // Direct Quotient button (Phase 3, available in Z[i] with 2 <= N(z) <= 400)
   const canQuotient = ring.supportsQuotient && norm >= 2 && norm <= MAX_QUOTIENT_NORM;
   els.btnInspectQuotient.classList.toggle('hidden', !canQuotient);
 }
@@ -295,6 +360,8 @@ function renderElementInspector(elem) {
 // MODE SWITCHING
 // =========================================================================
 function setMode(newMode) {
+  els.hoverLabel.classList.add('hidden');
+
   if (newMode === 'quotient') {
     if (!state.ring.supportsQuotient) {
       showToast(i18n.t('quotient_only_gaussian'));
@@ -314,6 +381,8 @@ function setMode(newMode) {
     }
     state.quotientData = qData;
     els.moatOverlay.classList.add('hidden');
+    els.csOverlay.classList.add('hidden');
+    csView.setPaused(true);
     cityScene.setPaused(false);
     cityScene.enterQuotientMode(qData);
     renderQuotientInspector(qData);
@@ -321,6 +390,8 @@ function setMode(newMode) {
     cityScene.exitQuotientMode(false);
     cityScene.clearGcdAnimation();
     cityScene.setPaused(true);
+    csView.setPaused(true);
+    els.csOverlay.classList.add('hidden');
     els.moatOverlay.classList.remove('hidden');
     requestAnimationFrame(() => {
       moatView.resize();
@@ -329,14 +400,32 @@ function setMode(newMode) {
         moatView.compute(moatView.radius, moatView.kSq);
       }
     });
+  } else if (newMode === 'critical') {
+    cityScene.exitQuotientMode(false);
+    cityScene.clearGcdAnimation();
+    cityScene.setPaused(true);
+    els.moatOverlay.classList.add('hidden');
+    els.csOverlay.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      csView.setPaused(false);
+      if (!csInitialized) {
+        csInitialized = true;
+        csView.computeStrip(csView.tMax);
+        csView.ensurePrimeData();
+        runMillerUI();
+      }
+    });
   } else if (newMode === 'gcd') {
     els.moatOverlay.classList.add('hidden');
+    els.csOverlay.classList.add('hidden');
+    csView.setPaused(true);
     cityScene.setPaused(false);
     cityScene.exitQuotientMode(false);
     resetGcdSelection();
   } else {
-    // 'city'
     els.moatOverlay.classList.add('hidden');
+    els.csOverlay.classList.add('hidden');
+    csView.setPaused(true);
     cityScene.setPaused(false);
     cityScene.exitQuotientMode(false);
     cityScene.clearGcdAnimation();
@@ -351,11 +440,15 @@ function updateModeUI() {
   els.btnModeQuotient.classList.toggle('active', state.mode === 'quotient');
   els.btnModeMoat.classList.toggle('active', state.mode === 'moat');
   els.btnModeGcd.classList.toggle('active', state.mode === 'gcd');
+  els.btnModeCritical.classList.toggle('active', state.mode === 'critical');
+
+  const isCritical = state.mode === 'critical';
+  els.controlPanel.classList.toggle('hidden', isCritical);
+  els.inspectorPanel.classList.toggle('hidden', isCritical || state.mode === 'moat');
 
   els.cityControls.classList.toggle('hidden', state.mode === 'moat');
   els.moatControls.classList.toggle('hidden', state.mode !== 'moat');
 
-  els.inspectorPanel.classList.toggle('hidden', state.mode === 'moat');
   els.inspectorCity.classList.toggle('hidden', state.mode !== 'city');
   els.inspectorQuotient.classList.toggle('hidden', state.mode !== 'quotient');
   els.inspectorGcd.classList.toggle('hidden', state.mode !== 'gcd');
@@ -396,7 +489,7 @@ function handleGcdPick(elem) {
 
   if (!state.gcdAlpha) {
     state.gcdAlpha = elem;
-    cityScene.selectElement(elem);
+    cityScene.selectElement(elem, false);
     renderGcdPanel();
     return;
   }
@@ -414,10 +507,9 @@ function handleGcdPick(elem) {
     return;
   }
 
-  // Third click starts a fresh pair with this element as alpha
   resetGcdSelection();
   state.gcdAlpha = elem;
-  cityScene.selectElement(elem);
+  cityScene.selectElement(elem, false);
   renderGcdPanel();
 }
 
@@ -478,15 +570,60 @@ function highlightGcdStep(activeIdx) {
 }
 
 // =========================================================================
+// PHASE 6: MILLER PRIMALITY TOOL
+// =========================================================================
+function runMillerUI() {
+  const raw = els.millerInput.value;
+  const res = runMillerTest(raw);
+  els.millerOutput.classList.remove('hidden');
+
+  if (res.error) {
+    els.millerOutput.innerHTML = `<div class="miller-verdict composite">Invalid input (enter a positive integer up to 40 digits).</div>`;
+    return;
+  }
+
+  const verdictText = res.isPrime ? i18n.t('miller_prime') : i18n.t('miller_composite');
+  const witnessHtml = res.witness
+    ? ` &nbsp;·&nbsp; ${i18n.t('miller_witness')}: <strong class="mono">${res.witness}</strong>`
+    : '';
+
+  const basePills = res.basesTried
+    .map((b) => `<span class="base-pill${b.passed ? '' : ' fail'}">a=${b.a}${b.passed ? ' ✓' : ' ✗'}</span>`)
+    .join('');
+  const extraNote =
+    res.totalBasesTested > res.basesTried.length
+      ? `<span class="base-pill">… +${res.totalBasesTested - res.basesTried.length} more bases passed</span>`
+      : '';
+
+  els.millerOutput.innerHTML = `
+    <div class="miller-verdict ${res.isPrime ? 'prime' : 'composite'}">${verdictText}</div>
+    <div class="info-note" style="margin-bottom:4px">
+      n = <span class="mono">${res.n}</span> &nbsp;·&nbsp;
+      ${i18n.t('miller_bound')}: <strong class="mono">${res.bound}</strong> &nbsp;·&nbsp;
+      ${i18n.t('miller_bases_tested')}: <strong class="mono">${res.totalBasesTested}</strong>${witnessHtml}
+    </div>
+    <div class="miller-bases">${basePills}${extraNote}</div>
+  `;
+}
+
+// =========================================================================
 // EVENT LISTENERS
 // =========================================================================
 els.btnModeCity.addEventListener('click', () => setMode('city'));
 els.btnModeQuotient.addEventListener('click', () => setMode('quotient'));
 els.btnModeMoat.addEventListener('click', () => setMode('moat'));
 els.btnModeGcd.addEventListener('click', () => setMode('gcd'));
+els.btnModeCritical.addEventListener('click', () => setMode('critical'));
 els.btnInspectQuotient.addEventListener('click', () => setMode('quotient'));
 els.btnQuotientBack.addEventListener('click', () => setMode('city'));
 els.btnMoatBack.addEventListener('click', () => setMode('city'));
+els.btnCsBack.addEventListener('click', () => setMode('city'));
+
+els.btnDayNight.addEventListener('click', () => {
+  state.isDay = !state.isDay;
+  cityScene.setDayMode(state.isDay);
+  els.btnDayNight.textContent = i18n.t(state.isDay ? 'night_mode' : 'day_mode');
+});
 
 els.btnLang.addEventListener('click', () => {
   i18n.setLang(i18n.lang === 'en' ? 'ar' : 'en');
@@ -502,10 +639,13 @@ els.ringSelect.addEventListener('change', (e) => {
   state.selectedElement = null;
   els.inspectorDetails.classList.add('hidden');
   els.inspectorEmpty.classList.remove('hidden');
-  if (state.mode === 'quotient') {
-    setMode('city');
-  }
+  if (state.mode === 'quotient') setMode('city');
   rebuildCity();
+});
+
+els.qualitySelect.addEventListener('change', (e) => {
+  state.quality = e.target.value;
+  cityScene.setQuality(state.quality);
 });
 
 els.sliderN.addEventListener('input', (e) => {
@@ -547,8 +687,43 @@ els.sliderMoatR.addEventListener('input', (e) => {
   }, 120);
 });
 
+// Critical Strip sliders & Miller tool
+let csDebounce = null;
+els.sliderCsT.addEventListener('input', (e) => {
+  const T = Number(e.target.value);
+  els.valCsT.textContent = String(T);
+  clearTimeout(csDebounce);
+  csDebounce = setTimeout(() => csView.computeStrip(T), 120);
+});
+
+els.sliderCsC.addEventListener('input', (e) => {
+  const c = Number(e.target.value);
+  els.valCsC.textContent = c.toFixed(2);
+  csView.setBandC(c);
+});
+
+els.btnMillerRun.addEventListener('click', runMillerUI);
+els.millerInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') runMillerUI();
+});
+
+document.querySelectorAll('[data-miller-preset]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    els.millerInput.value = btn.getAttribute('data-miller-preset');
+    runMillerUI();
+  });
+});
+
+els.btnMillerNorm.addEventListener('click', () => {
+  const elem = state.selectedElement || { a: 2, b: 1 };
+  const norm = state.ring.norm(elem);
+  els.millerInput.value = String(norm);
+  runMillerUI();
+});
+
 window.addEventListener('resize', () => {
   if (state.mode === 'moat') moatView.resize();
+  if (state.mode === 'critical') csView.resize();
 });
 
 // GCD buttons
@@ -562,15 +737,38 @@ els.btnGcdReplay.addEventListener('click', () => {
   });
 });
 
+// Optional URL hash/query params for quick deep-linking or preview verification (?ring=eisenstein&mode=quotient)
+function applyUrlParams() {
+  const params = new URLSearchParams(window.location.search);
+  const ringParam = params.get('ring');
+  if (ringParam && ['gaussian', 'eisenstein', 'sqrt5'].includes(ringParam)) {
+    state.ring = getRing(ringParam);
+    els.ringSelect.value = ringParam;
+  }
+  const dayParam = params.get('day');
+  if (dayParam === '1') {
+    state.isDay = true;
+    cityScene.setDayMode(true);
+  }
+}
+
 // =========================================================================
 // BOOT
 // =========================================================================
+applyUrlParams();
 renderMoatStepButtons();
 applyTranslations();
 rebuildCity();
 
-// Pre-select 2+i on initial load so the user immediately sees rich inspector data
-const initialElem = { a: 2, b: 1 };
-cityScene.selectElement(initialElem);
+const initialElem = state.ring.id === 'sqrt5' ? { a: 6, b: 0 } : { a: 2, b: 1 };
+cityScene.selectElement(initialElem, false);
 state.selectedElement = initialElem;
 renderElementInspector(initialElem);
+
+const urlMode = new URLSearchParams(window.location.search).get('mode');
+if (urlMode && ['quotient', 'moat', 'gcd', 'critical'].includes(urlMode)) {
+  if (urlMode === 'quotient') {
+    state.selectedElement = { a: 5, b: 0 };
+  }
+  setMode(urlMode);
+}
